@@ -188,6 +188,10 @@ struct YAPBASE_API FYapLineRequest
 	UPROPERTY(BlueprintReadWrite, Category = "Yap")
 	FText TitleText;
 
+	/** A prompt entry's title text for child-safe players. Empty: the title text is used for them too. */
+	UPROPERTY(BlueprintReadWrite, Category = "Yap")
+	FText ChildSafeTitleText;
+
 	/** The mood tag's name under the config's mood root ("Happy" for Yap.Mood.Happy). None: the config's default mood. */
 	UPROPERTY(BlueprintReadWrite, Category = "Yap")
 	FName Mood;

@@ -267,6 +267,10 @@ bool UYapSubsystem::RunLine(const FYapLineRequest& Request, FYapSpeechHandle& Ou
 	// Text and audio, for the player's maturity setting
 	const bool bChildSafe = UsesChildSafe(*Broker, *Config) && !Request.ChildSafeText.IsEmpty();
 	Data.Text = bChildSafe ? Request.ChildSafeText : Request.MatureText;
+	if (UsesChildSafe(*Broker, *Config) && !Request.ChildSafeTitleText.IsEmpty())
+	{
+		Data.TitleText = Request.ChildSafeTitleText;
+	}
 
 	if (!Config->bDisableAudio && !Request.LineID.IsNone())
 	{
@@ -616,7 +620,7 @@ bool UYapSubsystem::StartPrompt(const FYapPromptRequest& Request, FYapPromptHand
 		Entry.SpeakerID = EntryRequest.Speaker;
 		Entry.DirectedAtID = EntryRequest.DirectedAt;
 		Entry.LineID = EntryRequest.LineID;
-		Entry.TitleText = EntryRequest.TitleText;
+		Entry.TitleText = (bChildSafe && !EntryRequest.ChildSafeTitleText.IsEmpty()) ? EntryRequest.ChildSafeTitleText : EntryRequest.TitleText;
 		Entry.Text = (bChildSafe && !EntryRequest.ChildSafeText.IsEmpty()) ? EntryRequest.ChildSafeText : EntryRequest.MatureText;
 
 		UYapCharacterAsset* Speaker = nullptr;
