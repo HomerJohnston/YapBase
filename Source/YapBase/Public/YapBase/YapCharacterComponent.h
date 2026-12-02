@@ -97,6 +97,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Yap|Character")
 	bool HasFixedCharacterID() const { return Identity.HasFixedID(); }
 
+	/** The project character this actor is (Identity's Character), or null (a custom ID or an automatic one). */
+	UFUNCTION(BlueprintPure, Category = "Yap|Character")
+	UYapCharacterAsset* GetCharacterAsset() const { return Identity.GetCharacter(); }
+
 protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
