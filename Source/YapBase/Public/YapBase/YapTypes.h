@@ -173,6 +173,18 @@ struct YAPBASE_API FYapLineRequest
 	UPROPERTY(BlueprintReadWrite, Category = "Yap")
 	FName DirectedAt;
 
+	/**
+	 * The speaker's actor in the world, if it has one: given to the game with the speech (FYapSpeechData). YapBase
+	 * keeps characters, not actors: the integration that makes the request knows which actor speaks (BangoYap: the
+	 * line's @entity; FlowYap: its own components).
+	 */
+	UPROPERTY(BlueprintReadWrite, Category = "Yap")
+	TObjectPtr<AActor> SpeakerActor = nullptr;
+
+	/** The actor it's said to, if it has one (as SpeakerActor). */
+	UPROPERTY(BlueprintReadWrite, Category = "Yap")
+	TObjectPtr<AActor> DirectedAtActor = nullptr;
+
 	/** The line's unique ID (its text's key). None: a line with no ID and no audio. */
 	UPROPERTY(BlueprintReadWrite, Category = "Yap")
 	FName LineID;
@@ -283,7 +295,7 @@ struct YAPBASE_API FYapSpeechData
 	UPROPERTY(BlueprintReadOnly, Category = "Yap")
 	TObjectPtr<UYapCharacterAsset> Speaker = nullptr;
 
-	/** The speaker's actor in the world, if one is registered (UYapCharacterComponent). */
+	/** The speaker's actor in the world, if the request gave one (FYapLineRequest::SpeakerActor). */
 	UPROPERTY(BlueprintReadOnly, Category = "Yap")
 	TObjectPtr<AActor> SpeakerActor = nullptr;
 

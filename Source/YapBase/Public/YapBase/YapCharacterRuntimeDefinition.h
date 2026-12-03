@@ -6,7 +6,7 @@
 class UTexture2D;
 class UYapCharacterAsset;
 
-/** A character made while playing, for an actor that isn't a project character (an NPC): see UYapCharacterComponent. */
+/** A character made while playing, for an actor that isn't a project character (an NPC): see FYapCharacterIdentity::Register. */
 USTRUCT(BlueprintType)
 struct YAPBASE_API FYapCharacterRuntimeDefinition
 {

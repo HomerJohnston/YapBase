@@ -23,10 +23,9 @@ namespace YapSubsystemPrivate
 	}
 
 	/** Looks up a character for a request: None is fine (no character); an ID that isn't found is an error. */
-	static bool LookUpCharacter(UYapCharacterManager* Manager, FName ID, const TCHAR* Role, UYapCharacterAsset*& OutCharacter, AActor*& OutActor, FString& OutError)
+	static bool LookUpCharacter(UYapCharacterManager* Manager, FName ID, const TCHAR* Role, UYapCharacterAsset*& OutCharacter, FString& OutError)
 	{
 		OutCharacter = nullptr;
-		OutActor = nullptr;
 
 		if (ID.IsNone())
 		{
@@ -46,8 +45,6 @@ namespace YapSubsystemPrivate
 			OutError = FString::Printf(TEXT("%s: %s"), Role, *Error);
 			return false;
 		}
-
-		OutActor = Manager->FindActor(ID);
 		return true;
 	}
 }
@@ -247,17 +244,16 @@ bool UYapSubsystem::RunLine(const FYapLineRequest& Request, FYapSpeechHandle& Ou
 	UYapCharacterManager* Characters = UYapCharacterManager::Get(this);
 	UYapCharacterAsset* Speaker = nullptr;
 	UYapCharacterAsset* DirectedAt = nullptr;
-	AActor* SpeakerActor = nullptr;
-	AActor* DirectedAtActor = nullptr;
-	if (!LookUpCharacter(Characters, Request.Speaker, TEXT("Speaker"), Speaker, SpeakerActor, OutError)
-		|| !LookUpCharacter(Characters, Request.DirectedAt, TEXT("Directed at"), DirectedAt, DirectedAtActor, OutError))
+	if (!LookUpCharacter(Characters, Request.Speaker, TEXT("Speaker"), Speaker, OutError)
+		|| !LookUpCharacter(Characters, Request.DirectedAt, TEXT("Directed at"), DirectedAt, OutError))
 	{
 		return false;
 	}
 	Data.Speaker = Speaker;
 	Data.DirectedAt = DirectedAt;
-	Data.SpeakerActor = SpeakerActor;
-	Data.DirectedAtActor = DirectedAtActor;
+	// The actors are the integration's to know (YapBase keeps characters, not actors).
+	Data.SpeakerActor = Request.SpeakerActor;
+	Data.DirectedAtActor = Request.DirectedAtActor;
 
 	if (!Config->ResolveMood(Request.Mood, Data.Mood, OutError))
 	{
@@ -625,10 +621,9 @@ bool UYapSubsystem::StartPrompt(const FYapPromptRequest& Request, FYapPromptHand
 
 		UYapCharacterAsset* Speaker = nullptr;
 		UYapCharacterAsset* DirectedAt = nullptr;
-		AActor* UnusedActor = nullptr;
 		FString Error;
-		if (!LookUpCharacter(Characters, EntryRequest.Speaker, TEXT("Speaker"), Speaker, UnusedActor, Error)
-			|| !LookUpCharacter(Characters, EntryRequest.DirectedAt, TEXT("Directed at"), DirectedAt, UnusedActor, Error)
+		if (!LookUpCharacter(Characters, EntryRequest.Speaker, TEXT("Speaker"), Speaker, Error)
+			|| !LookUpCharacter(Characters, EntryRequest.DirectedAt, TEXT("Directed at"), DirectedAt, Error)
 			|| !Config->ResolveMood(EntryRequest.Mood, Entry.Mood, Error))
 		{
 			OutError = FString::Printf(TEXT("Prompt entry %d: %s"), Index + 1, *Error);

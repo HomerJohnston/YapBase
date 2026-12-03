@@ -12,7 +12,7 @@
 #include "Widgets/Notifications/SNotificationList.h"
 #include "YapBase/YapBaseLog.h"
 #include "YapBase/YapCharacterAsset.h"
-#include "YapBase/YapCharacterComponent.h"
+#include "YapBase/YapCharacterIdentity.h"
 #include "YapBase/YapSpeechConfig.h"
 #include "DetailCustomization_YapCharacterAsset.h"
 #include "DetailCustomization_YapSpeechConfig.h"

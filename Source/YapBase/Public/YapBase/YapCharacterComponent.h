@@ -2,53 +2,29 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "YapBase/YapCharacterIdentity.h"
 #include "YapBase/YapCharacterRuntimeDefinition.h"
 #include "YapCharacterComponent.generated.h"
 
 class UYapCharacterAsset;
+class UYapCharacterComponent;
 
-/** Which character an actor is: a project character (its asset), or a custom ID. */
-USTRUCT(BlueprintType)
-struct YAPBASE_API FYapCharacterIdentity
-{
-	GENERATED_BODY()
-
-	friend class UYapCharacterComponent;
-	friend class FPropertyCustomization_YapCharacterIdentity;
-
-private:
-	/** A project character: its asset, whose Character ID this actor goes by. */
-	UPROPERTY(EditAnywhere, Category = "Default", DisplayName = "Character")
-	TObjectPtr<UYapCharacterAsset> Identity_Character = nullptr;
-
-	/** Without a Character: a custom ID (for an NPC scripts name), used with the component's Character Definition. */
-	UPROPERTY(EditAnywhere, Category = "Default", DisplayName = "Custom ID")
-	FName Identity_Name;
-
-	/** Without either: an ID made up while playing (scripts can't name it). */
-	UPROPERTY(VisibleAnywhere, Transient, Category = "Default", DisplayName = "Automatic ID")
-	FName Identity_Auto;
-
-public:
-	/** The character's ID: the Character's, else the custom ID, else one made up for the owner (kept from then on). */
-	FName Get(const UObject* Owner);
-
-	bool UsesProjectCharacter() const { return Identity_Character != nullptr; }
-
-	/** True if the ID is the Character's or the custom one: the same every time (not made up while playing). */
-	bool HasFixedID() const { return Identity_Character != nullptr || !Identity_Name.IsNone(); }
-	UYapCharacterAsset* GetCharacter() const { return Identity_Character; }
-};
+DECLARE_MULTICAST_DELEGATE_OneParam(FYapCharacterComponentEvent, UYapCharacterComponent* /*Component*/);
 
 /**
- * Lets Yap find the actor that stands for a character in the world: the game is given it with the character's speech
- * (FYapSpeechData::SpeakerActor).
+ * Says which Yap character its actor is: the actor → character half of placing characters in a world.
  *
- * For a project character, set Identity's Character: the character is registered too, so it's found by its ID even if
- * the Asset Manager doesn't know its asset. For another actor (an NPC), give a custom ID and a Character Definition: a
- * character is made from it while playing, under that ID.
+ * YapBase doesn't find actors: an integration does, in its own way (BangoYap: the actor's Bango entity name; FlowYap:
+ * its own), then asks the actor's Yap Character component which character it is, and passes the actor to YapBase with
+ * the request (FYapLineRequest::SpeakerActor). Integrations learn of components as they come and go through
+ * OnInitialized and OnUninitialized (BangoYap registers each one's character ID as an entity name, so it's @HoJo).
+ *
+ * - Identity: a project character (its asset), or a custom ID with a Character Definition (an NPC). Neither: the
+ *   integration gives the ID when it first uses the actor (EnsureRegistered's FallbackID; BangoYap: its Bango name).
+ * - The character (its asset, or one made from the Character Definition) is registered with the world's character
+ *   manager as the component is initialized for play (before any BeginPlay), and unregistered as it goes.
  */
-UCLASS(ClassGroup = "Yap", meta = (BlueprintSpawnableComponent), HideCategories = ("Sockets", "ComponentTick", "Cooking", "Events", "Asset UserData", "Navigation"))
+UCLASS(ClassGroup = (Yap), meta = (BlueprintSpawnableComponent, DisplayName = "Yap Character"), HideCategories = ("Sockets", "ComponentTick", "Cooking", "Events", "Asset UserData", "Navigation", "Activation", "Collision", "Replication"))
 class YAPBASE_API UYapCharacterComponent : public UActorComponent
 {
 	GENERATED_BODY()
@@ -56,52 +32,47 @@ class YAPBASE_API UYapCharacterComponent : public UActorComponent
 public:
 	UYapCharacterComponent();
 
-protected:
-	/** Which character this actor is. */
+	/** Which character this actor is: a project character, or a custom ID. Neither: the integration gives its ID. */
 	UPROPERTY(EditAnywhere, Category = "Yap Character")
 	FYapCharacterIdentity Identity;
 
-	/** Without a project character (ignored with one): what's used for this actor's name, portrait and color when it speaks (NPCs). */
+	/** Without a project character (ignored with one): the name, portrait and color used when it speaks (an NPC). */
 	UPROPERTY(EditAnywhere, Category = "Yap Character")
 	FYapCharacterRuntimeDefinition CharacterDefinition;
 
-	/** If set, the actor isn't registered as the character's actor at BeginPlay. */
-	UPROPERTY(EditAnywhere, Category = "Yap Character", AdvancedDisplay)
-	bool bPreventAutoRegisterComponent = false;
+	/** The actor's Yap Character component, or null. */
+	static UYapCharacterComponent* FindOn(const AActor* Actor);
 
-	/** If set, the character (its asset, or the Character Definition) isn't registered at BeginPlay. */
-	UPROPERTY(EditAnywhere, Category = "Yap Character", AdvancedDisplay)
-	bool bPreventAutoRegisterCharacterDefinition = false;
-
-	UPROPERTY(Transient)
-	bool bComponentRegistered = false;
-
-	UPROPERTY(Transient)
-	bool bDefinitionRegistered = false;
-
-public:
-	/** Registers the character: its asset, or a character made from the Character Definition. */
-	UFUNCTION(BlueprintCallable, Category = "Yap|Character")
-	void RegisterCharacterDefinition();
-
-	UFUNCTION(BlueprintCallable, Category = "Yap|Character")
-	void UnregisterCharacterDefinition();
-
+	/** The character's ID: the identity's (project character or custom ID), else the one it was registered under. None: none yet. */
 	UFUNCTION(BlueprintPure, Category = "Yap|Character")
-	FName GetCharacterID();
+	FName GetCharacterID() const;
 
-	/**
-	 * True if the character ID is the same every time (a project character, or a custom ID); false for one made up
-	 * while playing, which isn't saved and is different each time the actor begins play.
-	 */
-	UFUNCTION(BlueprintPure, Category = "Yap|Character")
-	bool HasFixedCharacterID() const { return Identity.HasFixedID(); }
-
-	/** The project character this actor is (Identity's Character), or null (a custom ID or an automatic one). */
+	/** The project character, or null (an NPC). */
 	UFUNCTION(BlueprintPure, Category = "Yap|Character")
 	UYapCharacterAsset* GetCharacterAsset() const { return Identity.GetCharacter(); }
 
+	/**
+	 * Registers the character with the world's character manager if it isn't yet, and returns its ID: the identity's,
+	 * else FallbackID (an integration's name for an actor whose identity gives none). None: it has no ID.
+	 */
+	FName EnsureRegistered(FName FallbackID = NAME_None);
+
+	/** Every Yap Character component, as it's initialized in a game world (after its character is registered). */
+	static FYapCharacterComponentEvent& OnInitialized();
+
+	/** Every Yap Character component, as it's uninitialized in a game world (before its character is unregistered). */
+	static FYapCharacterComponentEvent& OnUninitialized();
+
 protected:
-	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+	virtual void InitializeComponent() override;
+	virtual void UninitializeComponent() override;
+
+private:
+	void Unregister();
+
+	/** The ID the character was registered under (None: not registered). */
+	FName RegisteredID;
+
+	/** InitializeComponent broadcast OnInitialized, so UninitializeComponent broadcasts OnUninitialized. */
+	bool bAnnounced = false;
 };

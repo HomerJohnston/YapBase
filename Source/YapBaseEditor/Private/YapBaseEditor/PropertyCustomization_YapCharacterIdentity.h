@@ -20,5 +20,4 @@ private:
 
 	TSharedPtr<IPropertyHandle> CharacterProperty;
 	TSharedPtr<IPropertyHandle> NameProperty;
-	TSharedPtr<IPropertyHandle> AutoNameProperty;
 };

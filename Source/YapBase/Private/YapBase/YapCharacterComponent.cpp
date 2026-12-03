@@ -1,109 +1,92 @@
 #include "YapBase/YapCharacterComponent.h"
 
+#include "Engine/World.h"
 #include "GameFramework/Actor.h"
-#include "YapBase/YapCharacterAsset.h"
 #include "YapBase/YapCharacterManager.h"
-
-FName FYapCharacterIdentity::Get(const UObject* Owner)
-{
-	if (Identity_Character)
-	{
-		return Identity_Character->GetCharacterID();
-	}
-
-	if (!Identity_Name.IsNone())
-	{
-		return Identity_Name;
-	}
-
-	if (Identity_Auto.IsNone())
-	{
-		const FString OwnerName = Owner ? Owner->GetName() : TEXT("Character");
-		Identity_Auto = FName(OwnerName + TEXT("_") + FGuid::NewGuid().ToString(EGuidFormats::Digits));
-	}
-	return Identity_Auto;
-}
 
 UYapCharacterComponent::UYapCharacterComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-	PrimaryComponentTick.bStartWithTickEnabled = false;
+	bWantsInitializeComponent = true;
 }
 
-FName UYapCharacterComponent::GetCharacterID()
+UYapCharacterComponent* UYapCharacterComponent::FindOn(const AActor* Actor)
 {
-	return Identity.Get(GetOwner());
+	return Actor ? Actor->FindComponentByClass<UYapCharacterComponent>() : nullptr;
 }
 
-void UYapCharacterComponent::BeginPlay()
+FName UYapCharacterComponent::GetCharacterID() const
 {
-	Super::BeginPlay();
-
-	if (!bPreventAutoRegisterComponent && !bComponentRegistered)
-	{
-		if (UYapCharacterManager* Manager = UYapCharacterManager::Get(this))
-		{
-			Manager->RegisterActor(GetCharacterID(), GetOwner());
-			bComponentRegistered = true;
-		}
-	}
-
-	if (!bPreventAutoRegisterCharacterDefinition)
-	{
-		RegisterCharacterDefinition();
-	}
+	const FName Fixed = Identity.GetFixedID();
+	return Fixed.IsNone() ? RegisteredID : Fixed;
 }
 
-void UYapCharacterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
+FName UYapCharacterComponent::EnsureRegistered(FName FallbackID)
 {
-	if (bComponentRegistered)
+	const FName Fixed = Identity.GetFixedID();
+	const FName ID = !Fixed.IsNone() ? Fixed : (!RegisteredID.IsNone() ? RegisteredID : FallbackID);
+	if (ID.IsNone() || ID == RegisteredID)
 	{
-		if (UYapCharacterManager* Manager = UYapCharacterManager::Get(this))
-		{
-			Manager->UnregisterActor(GetCharacterID(), GetOwner());
-		}
-		bComponentRegistered = false;
-	}
-
-	UnregisterCharacterDefinition();
-
-	Super::EndPlay(EndPlayReason);
-}
-
-void UYapCharacterComponent::RegisterCharacterDefinition()
-{
-	if (bDefinitionRegistered)
-	{
-		return;
+		return ID;
 	}
 
 	UYapCharacterManager* Manager = UYapCharacterManager::Get(this);
 	if (!Manager)
 	{
-		return;
+		return ID;
 	}
 
-	if (Identity.UsesProjectCharacter())
-	{
-		Manager->RegisterCharacter(Identity.GetCharacter());
-	}
-	else
-	{
-		Manager->RegisterCharacterDefinition(GetCharacterID(), CharacterDefinition);
-	}
-	bDefinitionRegistered = true;
+	Unregister();
+	RegisteredID = Identity.Register(*Manager, CharacterDefinition, ID);
+	return ID;
 }
 
-void UYapCharacterComponent::UnregisterCharacterDefinition()
+FYapCharacterComponentEvent& UYapCharacterComponent::OnInitialized()
 {
-	if (!bDefinitionRegistered)
+	static FYapCharacterComponentEvent Event;
+	return Event;
+}
+
+FYapCharacterComponentEvent& UYapCharacterComponent::OnUninitialized()
+{
+	static FYapCharacterComponentEvent Event;
+	return Event;
+}
+
+void UYapCharacterComponent::InitializeComponent()
+{
+	Super::InitializeComponent();
+
+	const UWorld* World = GetWorld();
+	if (World && World->IsGameWorld())
+	{
+		EnsureRegistered();
+		bAnnounced = true;
+		OnInitialized().Broadcast(this);
+	}
+}
+
+void UYapCharacterComponent::UninitializeComponent()
+{
+	if (bAnnounced)
+	{
+		bAnnounced = false;
+		OnUninitialized().Broadcast(this);
+	}
+	Unregister();
+
+	Super::UninitializeComponent();
+}
+
+void UYapCharacterComponent::Unregister()
+{
+	if (RegisteredID.IsNone())
 	{
 		return;
 	}
-
 	if (UYapCharacterManager* Manager = UYapCharacterManager::Get(this))
 	{
-		Manager->UnregisterCharacter(GetCharacterID());
+		Manager->UnregisterCharacter(RegisteredID);
 	}
-	bDefinitionRegistered = false;
+	RegisteredID = NAME_None;
 }

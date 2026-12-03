@@ -1,7 +1,6 @@
 #include "YapBase/YapCharacterManager.h"
 
 #include "Engine/World.h"
-#include "GameFramework/Actor.h"
 #include "YapBase/YapAssets.h"
 #include "YapBase/YapBaseLog.h"
 #include "YapBase/YapCharacterAsset.h"
@@ -78,42 +77,6 @@ UYapCharacterAsset* UYapCharacterManager::RegisterCharacterDefinition(FName Char
 void UYapCharacterManager::UnregisterCharacter(FName CharacterID)
 {
 	Registered.Remove(CharacterID);
-}
-
-void UYapCharacterManager::RegisterActor(FName CharacterID, AActor* Actor)
-{
-	if (CharacterID.IsNone() || !Actor)
-	{
-		UE_LOG(LogYapBase, Warning, TEXT("RegisterActor: a character ID and an actor are both needed."));
-		return;
-	}
-
-	if (const TWeakObjectPtr<AActor>* Existing = Actors.Find(CharacterID))
-	{
-		if (Existing->IsValid() && Existing->Get() != Actor)
-		{
-			UE_LOG(LogYapBase, Warning, TEXT("The character '%s' is now %s in the world, instead of %s."), *CharacterID.ToString(), *Actor->GetName(), *Existing->Get()->GetName());
-		}
-	}
-
-	Actors.Add(CharacterID, Actor);
-}
-
-void UYapCharacterManager::UnregisterActor(FName CharacterID, AActor* Actor)
-{
-	if (const TWeakObjectPtr<AActor>* Existing = Actors.Find(CharacterID))
-	{
-		if (!Existing->IsValid() || Existing->Get() == Actor)
-		{
-			Actors.Remove(CharacterID);
-		}
-	}
-}
-
-AActor* UYapCharacterManager::FindActor(FName CharacterID) const
-{
-	const TWeakObjectPtr<AActor>* Actor = Actors.Find(CharacterID);
-	return Actor ? Actor->Get() : nullptr;
 }
 
 bool UYapCharacterManager::DoesSupportWorldType(const EWorldType::Type WorldType) const

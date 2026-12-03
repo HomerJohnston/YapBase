@@ -7,7 +7,7 @@
 #include "IDetailPropertyRow.h"
 #include "PropertyHandle.h"
 #include "Widgets/Text/STextBlock.h"
-#include "YapBase/YapCharacterComponent.h"
+#include "YapBase/YapCharacterIdentity.h"
 
 #define LOCTEXT_NAMESPACE "YapBaseEditor"
 
@@ -15,7 +15,6 @@ void FPropertyCustomization_YapCharacterIdentity::CustomizeHeader(TSharedRef<IPr
 {
 	CharacterProperty = StructPropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FYapCharacterIdentity, Identity_Character));
 	NameProperty = StructPropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FYapCharacterIdentity, Identity_Name));
-	AutoNameProperty = StructPropertyHandle->GetChildHandle(GET_MEMBER_NAME_CHECKED(FYapCharacterIdentity, Identity_Auto));
 
 	HeaderRow
 	.NameContent()
@@ -42,15 +41,6 @@ void FPropertyCustomization_YapCharacterIdentity::CustomizeChildren(TSharedRef<I
 		StructBuilder.AddProperty(NameProperty.ToSharedRef())
 		.IsEnabled(TAttribute<bool>::CreateLambda([this]() { return !UsesProjectCharacter(); }));
 	}
-
-	if (AutoNameProperty.IsValid())
-	{
-		StructBuilder.AddProperty(AutoNameProperty.ToSharedRef())
-		.Visibility(TAttribute<EVisibility>::CreateLambda([]()
-		{
-			return (GEditor && GEditor->IsPlaySessionInProgress()) ? EVisibility::Visible : EVisibility::Collapsed;
-		}));
-	}
 }
 
 bool FPropertyCustomization_YapCharacterIdentity::UsesProjectCharacter() const
@@ -72,7 +62,7 @@ FText FPropertyCustomization_YapCharacterIdentity::Text_Kind() const
 		return FText::Format(LOCTEXT("CharacterIdentity_CustomID", "Custom ID: {0}"), FText::FromName(Name));
 	}
 
-	return LOCTEXT("CharacterIdentity_Auto", "Automatic ID (scripts can't name it)");
+	return LOCTEXT("CharacterIdentity_Integration", "Neither: the ID is the integration's (BangoYap: the actor's Bango name)");
 }
 
 #undef LOCTEXT_NAMESPACE
